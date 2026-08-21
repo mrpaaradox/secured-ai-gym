@@ -24,3 +24,5 @@ legacy/
 
 # os / editor
 .DS_Store
+.vercel
+.env*

@@ -1,0 +1,18 @@
+{
+  "services": {
+    "gym-crud-demo": {
+      "root": ".",
+      "framework": "nextjs",
+      "buildCommand": "pnpm install && pnpm build"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "gym-crud-demo"
+      }
+    }
+  ]
+}

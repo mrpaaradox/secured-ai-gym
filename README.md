@@ -9,6 +9,8 @@ the allowed window, or cancel *another* member's booking by id. That's the bug.
 > _"AI assistant hacks gym website in Australian cyber attack"_
 > (https://www.abc.net.au/news/2026-08-10/ai-assistant-hacks-gym-website-aus-cyber-attack/107007986)
 
+> 🔴 **Live demo:** https://gymshort.vercel.app (deployed on Vercel + Neon — intentionally vulnerable, demo data only)
+
 ---
 
 ## The vulnerabilities (in one line)
@@ -95,25 +97,32 @@ The **"🤖 AI assistant exploit"** box ties it to the news story: it shows the 
 
 ---
 
-## Deploy on Render
+## Deploy on Vercel
 
-1. Push this repo to GitHub and create a new **Web Service** on Render.
-2. Render auto-detects Next.js. Use:
-   - **Build command:** `pnpm install && pnpm build`
-   - **Start command:** `pnpm start`
-   - **Health check path:** `/`
-3. Add **Environment Variables** (set in Render dashboard, not committed):
-   - `DATABASE_URL` — your a managed PostgreSQL (Render's native PG add-on, or Neon)
-   - `JWT_SECRET` — a long random string
-   - `NODE_ENV=production` (already in `render.yaml`)
-4. Deploy. `render.yaml` is included.
+The app is deployed on **Vercel** with a **Neon** serverless Postgres.
 
-### Production database
+1. Push the repo to GitHub, then:
+   ```bash
+   npx vercel link          # creates/links the project
+   npx vercel --prod        # build + deploy
+   ```
+2. Add **Environment Variables** (Vercel dashboard → Settings → Environment
+   Variables, or `npx vercel env add <KEY> production`):
+   - `DATABASE_URL` — Neon **pooled** connection string (host contains
+     `-pooler`), keep `?sslmode=require`
+   - `JWT_SECRET` — long random string, e.g.
+     `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+3. Redeploy so the env vars take effect. Schema + seeds are created
+   automatically on the first request — no migration step.
 
-Render can't reach your local Docker Postgres. Use Render's **PostgreSQL add-on**
-(recommended) or **Neon**, and set `DATABASE_URL` to that connection string
-(keep `?sslmode=require` for Neon). The app auto-creates its schema + seeds the
-admin on first request.
+> Keep secrets out of git: `.env` is gitignored; set values in the Vercel
+> dashboard only.
+
+### Alternative: Render
+
+Create a **Web Service** from the repo with build `pnpm install && pnpm build`,
+start `pnpm start`, health check `/`, and set the same two env vars
+(`DATABASE_URL`, `JWT_SECRET`).
 
 ---
 
