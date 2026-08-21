@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gym_demo_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gym
+      POSTGRES_PASSWORD: gym
+      POSTGRES_DB: gym_demo
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persist data to a local Docker volume (a file on disk).
+      - gym_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gym -d gym_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  gym_pgdata:
