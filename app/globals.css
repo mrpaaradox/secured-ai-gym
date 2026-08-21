@@ -571,21 +571,3 @@ code {
   border-bottom: none;
 }
 
-/* ── callout card (explains the vulnerability) ───────────────── */
-.card.callout {
-  background: hsl(var(--muted) / 0.35);
-}
-.card.callout h2 {
-  font-size: 15px;
-}
-.card.callout ul {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 8px;
-  font-size: 13px;
-  color: hsl(var(--foreground));
-}
-.card.callout code {
-  font-size: 0.88em;
-}

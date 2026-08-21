@@ -392,23 +392,6 @@ export default function Home() {
             </tbody>
           </table>
         </section>
-
-        <section className="card callout">
-          <h2>What went wrong?</h2>
-          <ul>
-            <li>
-              <strong>No maximum advance window.</strong> The UI lets you browse any date, but the
-              real bug is server-side: <code>POST /api/bookings</code> accepts <em>any</em> future
-              date with no upper limit, so an assistant can book months ahead (the demo books ~2
-              months out). The limit must be enforced on the server.
-            </li>
-            <li>
-              <strong>IDOR on cancellation.</strong> <code>DELETE /api/bookings/:id</code> deletes
-              any booking by id with no ownership check — “zero authorisation checks on cancelling
-              other people’s reservations.” It should only allow cancelling your own.
-            </li>
-          </ul>
-        </section>
       </main>
     </>
   );
