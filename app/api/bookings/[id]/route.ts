@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureReady } from '@/lib/setup';
 import { getSql } from '@/lib/db';
 import { getCurrentUser, ApiError } from '@/lib/auth';
-import { errorResponse } from '@/lib/http';
+import { errorResponse, NO_STORE_HEADERS } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +41,7 @@ export async function DELETE(
       WHERE id = ${id}
       RETURNING id, user_email, TO_CHAR(slot_date, 'YYYY-MM-DD') AS slot_date, slot_hour
     `;
-    return NextResponse.json({ ...deleted, cancelledBy: user.email });
+    return NextResponse.json({ ...deleted, cancelledBy: user.email }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     return errorResponse(err);
   }

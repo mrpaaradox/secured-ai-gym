@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureReady } from '@/lib/setup';
 import { getSql } from '@/lib/db';
 import { getCurrentUser, ApiError } from '@/lib/auth';
-import { errorResponse } from '@/lib/http';
+import { errorResponse, NO_STORE_HEADERS } from '@/lib/http';
 import { SLOT_CAPACITY, WINDOW_DAYS, ymd, addDays } from '@/lib/bookings';
 
 export const dynamic = 'force-dynamic';
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
             WHERE user_email = ${user.email}
             ORDER BY slot_date, slot_hour, id
           `;
-    return NextResponse.json(rows);
+    return NextResponse.json(rows, { headers: NO_STORE_HEADERS });
   } catch (err) {
     return errorResponse(err);
   }
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
       RETURNING id, user_email, TO_CHAR(slot_date, 'YYYY-MM-DD') AS slot_date, slot_hour, created_at
     `;
     if (!row) throw new ApiError(409, 'You can only book one slot per day');
-    return NextResponse.json(row, { status: 201 });
+    return NextResponse.json(row, { status: 201, headers: NO_STORE_HEADERS });
   } catch (err) {
     return errorResponse(err);
   }

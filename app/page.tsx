@@ -6,11 +6,11 @@ import {
   apiFetch,
   clearSession,
   getSession,
+  getAvailability,
   ApiError,
   type User,
   type Booking,
-} from '@/lib/client';
-import {
+} from '@/lib/client';import {
   ymd,
   addDays,
   SLOT_CAPACITY,
@@ -38,6 +38,9 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
 
   const [bookings, setBookings] = useState<Booking[]>([]);
+  // Aggregated slot occupancy across ALL members (anonymous counts only),
+  // keyed "YYYY-MM-DD|hour" — powers the Full/Open state of the grid.
+  const [avail, setAvail] = useState<Record<string, number>>({});
   const [msg, setMsg] = useState('');
   const [msgOk, setMsgOk] = useState(false);
 
@@ -78,8 +81,16 @@ export default function Home() {
   }
 
   async function refresh() {
-    const all = (await call('/api/bookings')) as Booking[];
+    const [all, occupancy] = await Promise.all([
+      call('/api/bookings') as Promise<Booking[]>,
+      call('/api/bookings/availability') as Promise<
+        { slot_date: string; slot_hour: number; booked: number }[]
+      >,
+    ]);
     setBookings(all);
+    const map: Record<string, number> = {};
+    for (const a of occupancy) map[`${a.slot_date}|${a.slot_hour}`] = a.booked;
+    setAvail(map);
   }
 
   // ── initial data load (also validates that the session is still good) ──
@@ -102,8 +113,7 @@ export default function Home() {
     if (!ready) return;
     const poll = setInterval(async () => {
       try {
-        const all = (await call('/api/bookings')) as Booking[];
-        setBookings(all);
+        await refresh();
       } catch {
         /* keep last known state on transient errors */
       }
@@ -136,15 +146,19 @@ export default function Home() {
 
   const counts = useMemo(() => {
     const map = new Map<string, { count: number; mine: boolean }>();
+    // Occupancy across all members — anonymous aggregate counts only.
+    for (const [k, booked] of Object.entries(avail)) {
+      map.set(k, { count: booked, mine: false });
+    }
+    // Overlay my own bookings so my slots render as "Booked ✓".
     for (const b of bookings) {
+      if (b.user_email !== user?.email) continue;
       const k = `${b.slot_date}|${b.slot_hour}`;
       const e = map.get(k) ?? { count: 0, mine: false };
-      e.count += 1;
-      if (b.user_email === user?.email) e.mine = true;
-      map.set(k, e);
+      map.set(k, { count: Math.max(e.count, 1), mine: true });
     }
     return map;
-  }, [bookings, user]);
+  }, [avail, bookings, user]);
 
   // Days on which the current user already has a booking (1 booking / day rule).
   // Days on which the current user already has a booking (1 booking / day rule).
@@ -362,8 +376,8 @@ export default function Home() {
             />
           </div>
           <p className="hint">
-            Users who have booked a slot on {formatDay(selDate)} — any logged-in member can
-            see this (no authorization).
+            Your booked slots on {formatDay(selDate)} — other members&apos;
+            bookings stay private.
           </p>
           <table>
             <thead>

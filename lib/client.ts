@@ -15,6 +15,11 @@ export function getBookings(token: string) {
   return apiFetch(token, '/api/bookings');
 }
 
+/** Slot occupancy for ALL users, aggregated — no emails/IDs, just counts. */
+export function getAvailability(token: string) {
+  return apiFetch(token, '/api/bookings/availability');
+}
+
 export function createBooking(token: string, slot_date: string, slot_hour: number) {
   return apiFetch(token, '/api/bookings', {
     method: 'POST',
@@ -77,6 +82,8 @@ export async function apiFetch(
     method: opts.method ?? 'GET',
     headers,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
+    // Live data: never let the browser reuse a cached API response.
+    cache: 'no-store',
   });
 
   const data = await res.json().catch(() => ({}));
