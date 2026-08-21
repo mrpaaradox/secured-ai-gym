@@ -156,3 +156,4 @@ legacy/                   # original Express prototype (kept for reference)
 - Tokens are stored in `localStorage` (simple, fine for a demo). If you want a
   **true server-side guard** (redirect at the edge), switch to an httpOnly
   cookie + Next.js middleware — happy to wire that up.
+# fix-ai-gym

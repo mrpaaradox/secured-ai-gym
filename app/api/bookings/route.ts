@@ -3,24 +3,34 @@ import { ensureReady } from '@/lib/setup';
 import { getSql } from '@/lib/db';
 import { getCurrentUser, ApiError } from '@/lib/auth';
 import { errorResponse } from '@/lib/http';
-import { SLOT_CAPACITY } from '@/lib/bookings';
+import { SLOT_CAPACITY, WINDOW_DAYS, ymd, addDays } from '@/lib/bookings';
 
 export const dynamic = 'force-dynamic';
 
 // List bookings.
-// VULNERABLE: returns EVERY booking in the gym (all users), not just the
-// caller's. Any logged-in user can see who booked what — and grab the IDs
-// needed to cancel other people's reservations.
+// FIXED (authorisation): members only ever see THEIR OWN bookings; the
+// "admin" role keeps full visibility. Previously this returned every booking
+// in the gym, leaking who booked what — and the IDs needed to cancel other
+// people's reservations.
 export async function GET(req: NextRequest) {
   try {
     await ensureReady();
-    await getCurrentUser(req);
+    const user = await getCurrentUser(req);
     const sql = getSql();
-    const rows = await sql`
-      SELECT id, user_email, TO_CHAR(slot_date, 'YYYY-MM-DD') AS slot_date, slot_hour, created_at
-      FROM bookings
-      ORDER BY slot_date, slot_hour, id
-    `;
+
+    const rows =
+      user.role === 'admin'
+        ? await sql`
+            SELECT id, user_email, TO_CHAR(slot_date, 'YYYY-MM-DD') AS slot_date, slot_hour, created_at
+            FROM bookings
+            ORDER BY slot_date, slot_hour, id
+          `
+        : await sql`
+            SELECT id, user_email, TO_CHAR(slot_date, 'YYYY-MM-DD') AS slot_date, slot_hour, created_at
+            FROM bookings
+            WHERE user_email = ${user.email}
+            ORDER BY slot_date, slot_hour, id
+          `;
     return NextResponse.json(rows);
   } catch (err) {
     return errorResponse(err);
@@ -28,10 +38,11 @@ export async function GET(req: NextRequest) {
 }
 
 // Create a booking.
-// VULNERABLE: there is NO server-side check on how far in the future the slot
-// is. The UI only shows the next WINDOW_DAYS (7), but the API accepts ANY
-// future date — so an agent can "book months ahead", exactly like the news
-// story. Capacity (availability) IS enforced.
+// FIXED (business rule): the advance-booking window is now enforced
+// SERVER-SIDE. Previously the API accepted ANY date — an agent could book
+// months ahead, since only the UI limited the picker to WINDOW_DAYS (7).
+// Past dates are rejected too. Capacity and the 1-slot-per-day rule were
+// already enforced and are kept as-is.
 export async function POST(req: NextRequest) {
   try {
     await ensureReady();
@@ -47,6 +58,17 @@ export async function POST(req: NextRequest) {
     }
     if (!Number.isInteger(slot_hour) || slot_hour < 0 || slot_hour > 23) {
       throw new ApiError(400, 'slot_hour must be an integer 0-23');
+    }
+
+    // Server-side booking window: today .. today + WINDOW_DAYS (inclusive).
+    // Lexicographic comparison is safe for zero-padded YYYY-MM-DD strings.
+    const minDate = ymd(new Date());
+    const maxDate = ymd(addDays(new Date(), WINDOW_DAYS));
+    if (slot_date < minDate) {
+      throw new ApiError(400, 'Cannot book a slot in the past');
+    }
+    if (slot_date > maxDate) {
+      throw new ApiError(400, `Slots can only be booked up to ${WINDOW_DAYS} days in advance`);
     }
 
     const existing = await sql`
